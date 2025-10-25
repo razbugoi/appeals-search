@@ -1,0 +1,17 @@
+{
+  "enabled": true,
+  "name": "Backend API Route Sync",
+  "description": "Monitors backend API route changes and checks if the frontend API client needs corresponding updates",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "backend/main.py",
+      "backend/**/*.py"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Backend API routes have been modified. Review the changes in the backend files and check if the frontend API client (frontend/lib/api.ts) needs to be updated to match. Look for:\n1. New or removed API endpoints\n2. Changed request/response schemas\n3. Modified query parameters or path parameters\n4. Updated authentication requirements\n5. Changed error responses\n\nIf updates are needed, suggest specific changes to frontend/lib/api.ts and any affected frontend components."
+  }
+}

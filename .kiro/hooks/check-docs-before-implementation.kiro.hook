@@ -1,0 +1,24 @@
+{
+  "enabled": true,
+  "name": "Check Documentation Before Implementation",
+  "description": "Monitors changes to backend, frontend, and script files to ensure the AI checks latest documentation for all technologies (DigitalOcean, Python libraries, Docker, Git, GitHub, Supabase, Next.js, FastAPI, DeepSeek-OCR, DeepSeek v3, PostgreSQL, pgvector, etc.) using context7 MCP before proceeding with implementation",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "backend/**/*.py",
+      "frontend/**/*.tsx",
+      "frontend/**/*.ts",
+      "scripts/**/*.py",
+      "requirements.txt",
+      "package.json",
+      "docker-compose.yml",
+      "Dockerfile",
+      ".github/workflows/*.yml"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Files related to implementation have been modified. Before proceeding with any code changes or suggestions:\n\n1. Identify all technologies, packages, and libraries being used in the modified files (e.g., FastAPI, Next.js, PostgreSQL, pgvector, Docker, DigitalOcean, Python libraries like sentence-transformers, torch, transformers, DeepSeek-OCR, DeepSeek v3 API, GitHub Actions, etc.)\n\n2. Use the context7 MCP tool to fetch the latest documentation for each identified technology\n\n3. Review the documentation to ensure:\n   - You're using current API patterns and best practices\n   - You're aware of any breaking changes or deprecations\n   - You're following the recommended implementation approaches\n   - You understand the latest features and capabilities\n\n4. Only after reviewing the documentation, proceed with implementation or provide guidance\n\nThis ensures all implementations use up-to-date patterns and avoid deprecated or outdated approaches."
+  }
+}

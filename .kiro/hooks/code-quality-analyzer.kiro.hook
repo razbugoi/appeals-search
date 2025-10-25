@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "name": "Code Quality Analyzer",
+  "description": "Monitors source code files for changes and provides suggestions for code improvements including code smells, design patterns, best practices, readability, maintainability, and performance optimizations",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "backend/**/*.py",
+      "frontend/**/*.ts",
+      "frontend/**/*.tsx",
+      "scripts/**/*.py"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Analyze the modified code files for potential improvements. Focus on:\n\n1. **Code Smells**: Identify any code smells such as long methods, large classes, duplicate code, or complex conditionals\n2. **Design Patterns**: Suggest appropriate design patterns that could improve the code structure\n3. **Best Practices**: Check adherence to Python/TypeScript best practices, including:\n   - Proper error handling and exception management\n   - Type hints and type safety\n   - Naming conventions (snake_case for Python, camelCase/PascalCase for TypeScript)\n   - Documentation and docstrings\n   - Separation of concerns\n4. **Readability**: Suggest improvements for code clarity, including:\n   - Breaking down complex functions\n   - Improving variable/function names\n   - Adding helpful comments where needed\n   - Reducing nesting levels\n5. **Maintainability**: Recommend changes that make the code easier to maintain:\n   - Reducing coupling between modules\n   - Improving testability\n   - Following SOLID principles\n6. **Performance**: Identify potential performance optimizations:\n   - Database query efficiency\n   - Async/await usage in Python FastAPI and TypeScript\n   - Unnecessary computations or loops\n   - Memory usage concerns\n\nProvide specific, actionable suggestions with code examples where appropriate. Maintain the existing functionality while improving code quality. Consider the project's tech stack (FastAPI, Next.js, PostgreSQL, pgvector) and architecture patterns when making recommendations."
+  }
+}

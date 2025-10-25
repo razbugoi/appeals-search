@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "name": "Run pytest on modified modules",
+  "description": "Automatically runs pytest on Python modules when they are modified to catch issues early in development",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "backend/**/*.py",
+      "tests/**/*.py",
+      "scripts/**/*.py"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Python files have been modified. Run pytest on the affected modules and related test files to catch any issues early. Focus on:\n1. Running unit tests for the modified modules\n2. Running integration tests if core components were changed\n3. Reporting any test failures with clear error messages\n4. Suggesting fixes if tests fail\n\nModified files: {{CHANGED_FILES}}\n\nExecute the appropriate pytest commands and report the results."
+  }
+}

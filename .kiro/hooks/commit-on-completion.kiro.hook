@@ -1,0 +1,22 @@
+{
+  "enabled": true,
+  "name": "Commit and Push on Task Completion",
+  "description": "When a task has been completed, all associated tests are passing, and everything works as expected end-to-end, this hook will create a commit and push everything to GitHub",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "**/*.py",
+      "**/*.tsx",
+      "**/*.ts",
+      "**/*.sql",
+      "**/tests/**/*",
+      "**/requirements.txt",
+      "**/package.json"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A task has been completed with all tests passing and end-to-end verification successful. Review the changes made, create a meaningful commit message following conventional commit format (feat:/fix:/docs:/test:/refactor:), stage all changes, commit them, and push to GitHub. Ensure the commit message references any relevant issue numbers and clearly describes what was accomplished."
+  }
+}

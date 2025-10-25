@@ -1,0 +1,418 @@
+# Implementation Plan
+
+This implementation plan breaks down the Appeals Semantic Search System into discrete, manageable coding tasks. Each task builds incrementally on previous work, with the final steps integrating everything into a working system.
+
+## Task List
+
+- [x] 1. Set up project structure and development environment
+  - Create Python project with virtual environment (Python 3.11+)
+  - Set up directory structure: `backend/`, `frontend/`, `scripts/`, `tests/`, `docs/`
+  - Initialize Git repository with `.gitignore` for Python, Node.js, and environment files
+  - Create `requirements.txt` with core dependencies (FastAPI, psycopg2, sentence-transformers, etc.)
+  - Create `docker-compose.yml` for local development (PostgreSQL with pgvector)
+  - Set up environment variables template (`.env.example`)
+  - _Requirements: All requirements (foundational)_
+
+- [x] 2. Set up DigitalOcean infrastructure
+  - [ ] 2.1 Provision DigitalOcean Managed PostgreSQL database
+    - Create 1GB RAM, 10GB storage PostgreSQL 15+ instance
+    - Enable pgvector extension: `CREATE EXTENSION vector;`
+    - Configure connection pooling (PgBouncer)
+    - Set up SSL connection
+    - Note connection string for environment variables
+    - _Requirements: 1.1, 3.2, 9.2_
+  - [ ] 2.2 Provision DigitalOcean Droplet
+    - Create 2GB RAM, 1 vCPU, 50GB SSD Ubuntu 22.04 LTS droplet
+    - Configure SSH access with key-based authentication
+    - Install Docker and Docker Compose
+    - Set up firewall (UFW): allow 22, 80, 443
+    - Install Nginx
+    - Configure SSL with Let's Encrypt (Certbot)
+    - _Requirements: 9.1, 12.4_
+
+- [ ] 3. Implement database schema and migrations
+  - [ ] 3.1 Create database schema SQL files
+    - Write `schema/001_appeal_cases.sql` with appeal_cases table and indexes
+    - Write `schema/002_chunks.sql` with chunks table, vector column, and HNSW index
+    - Write `schema/003_topics.sql` with topics table and indexes
+    - Write `schema/004_feedback.sql` with feedback table and indexes
+    - Write `schema/005_processing_batches.sql` with batch tracking table
+    - Write `schema/006_cost_tracking.sql` with cost monitoring table
+    - _Requirements: 3.1, 3.2, 3.5, 10.5_
+  - [ ] 3.2 Implement database migration system
+    - Create `backend/db/migrations.py` using Alembic for version control
+    - Write migration runner script that applies schema files in order
+    - Add rollback capability for each migration
+    - Test migrations on local PostgreSQL instance
+    - _Requirements: 3.5, 10.5_
+  - [ ] 3.3 Create database connection module
+    - Write `backend/db/connection.py` with connection pooling using psycopg2
+    - Implement circuit breaker pattern for database failures
+    - Add connection health check function
+    - Configure connection timeouts (5s write, 10s read)
+    - _Requirements: 9.2, 14.2_
+
+- [ ] 4. Implement OCR service with quality validation
+  - [ ] 4.1 Set up Thunder Compute GPU environment
+    - Create Thunder Compute account and configure API access
+    - Write `scripts/setup_gpu.sh` to provision A100 instance
+    - Install DeepSeek-OCR dependencies on GPU instance
+    - Install Tesseract OCR as fallback
+    - Test OCR on sample PDF documents
+    - _Requirements: 1.1, 7.1_
+  - [ ] 4.2 Implement OCR processing module
+    - Write `backend/ocr/deepseek_ocr.py` with DeepSeek-OCR integration
+    - Write `backend/ocr/tesseract_ocr.py` with Tesseract fallback
+    - Implement `OCRService` class with `process_document()` method
+    - Add quality scoring based on OCR confidence metrics
+    - Implement retry logic with exponential backoff (3 attempts)
+    - Add automatic fallback to Tesseract if DeepSeek fails
+    - _Requirements: 1.1, 1.3, 1.4, 14.1, 14.2_
+  - [ ] 4.3 Implement OCR quality validation
+    - Create evaluation dataset: 20-30 manually verified PDFs (typed, scanned, with tables)
+    - Write `scripts/validate_ocr_quality.py` to measure accuracy against ground truth
+    - Implement quality threshold checks (95% typed, 80% scanned)
+    - Add validation report generation
+    - _Requirements: 7.1, 7.2, 7.3, 7.4, 15.1_
+
+- [ ] 5. Implement document chunking service
+  - [ ] 5.1 Create Markdown-aware chunking module
+    - Write `backend/chunking/markdown_chunker.py` with structure-aware splitting
+    - Implement logic to split on headers (##, ###), then paragraphs
+    - Add token counting using tiktoken library
+    - Ensure chunks are 200-500 tokens with 50-token overlap
+    - Handle tables: keep intact if <500 tokens, otherwise split by rows
+    - _Requirements: 2.1, 2.2_
+  - [ ] 5.2 Implement citation anchor generation
+    - Add `generate_citation_anchor()` function: `{case_number}:page{page}:para{para}`
+    - Store character offsets for precise PDF linking
+    - Preserve section headings in chunk metadata
+    - Verify citation anchors link to correct locations in source PDFs
+    - _Requirements: 2.4, 19.1, 19.2, 19.4_
+  - [ ] 5.3 Create chunking service class
+    - Write `ChunkingService` class with `chunk_document()` method
+    - Return list of `Chunk` objects with all metadata fields
+    - Add error handling for malformed Markdown
+    - _Requirements: 2.1, 2.2, 2.4_
+
+- [ ] 6. Implement embedding generation service
+  - [ ] 6.1 Set up BGE embedding model
+    - Download BGE-base-en-v1.5 model (~500MB)
+    - Write `backend/embeddings/bge_embeddings.py` with sentence-transformers
+    - Implement model loading and caching in memory
+    - Test embedding generation on sample text
+    - _Requirements: 2.3_
+  - [ ] 6.2 Implement embedding service class
+    - Write `EmbeddingService` class with `embed_chunks()` and `embed_query()` methods
+    - Implement batch processing (100 chunks at a time)
+    - Add embedding normalization to unit length
+    - Verify embeddings are 768-dimensional
+    - Handle embedding failures with retry logic
+    - _Requirements: 2.3, 2.5, 14.2_
+
+- [ ] 7. Implement topic classification service
+  - [ ] 7.1 Create topic classifier module
+    - Write `backend/topics/classifier.py` with DeepSeek-V3 API integration
+    - Define controlled vocabulary of 20-30 planning policy topics
+    - Implement zero-shot classification prompt
+    - Process full document text (or first 4000 tokens)
+    - Return list of topics with confidence scores
+    - _Requirements: 13.1, 13.2_
+  - [ ] 7.2 Add error handling and fallback
+    - Implement graceful degradation: skip classification if API fails
+    - Queue failed classifications for retry
+    - Track API error rate and costs
+    - Label all topics as "AI-generated" in database
+    - _Requirements: 13.3, 14.3_
+
+- [ ] 8. Implement batch processing orchestrator
+  - [ ] 8.1 Create batch orchestrator module
+    - Write `backend/batch/orchestrator.py` with `BatchOrchestrator` class
+    - Implement `process_corpus()` method with configurable batch size
+    - Group documents by year or LPA for logical batches
+    - Track processing state in database (pending, in-progress, completed, failed)
+    - _Requirements: 8.1, 8.2, 18.1_
+  - [ ] 8.2 Implement validation gates and reporting
+    - Add validation checkpoints at 1000, 10000, 20000, 40000, 60000 documents
+    - Write `generate_validation_report()` method with quality metrics
+    - Pause processing at gates and require administrator approval
+    - Generate detailed reports: OCR quality, success rates, costs, sample results
+    - _Requirements: 8.3, 8.4, 18.2, 18.3, 18.4, 18.5_
+  - [ ] 8.3 Implement end-to-end processing pipeline
+    - Integrate OCR, chunking, embedding, and topic classification services
+    - Process documents sequentially with error handling
+    - Store all data (metadata, chunks, embeddings, topics) in database
+    - Continue processing on individual document failures
+    - Generate batch completion report
+    - _Requirements: 1.5, 8.2, 8.3, 14.1_
+
+- [ ] 9. Implement hybrid search engine
+  - [ ] 9.1 Create vector search module
+    - Write `backend/search/vector_search.py` with pgvector queries
+    - Implement cosine similarity search using HNSW index
+    - Apply filters (LPA, date, type, outcome) before search
+    - Return top-100 candidates with relevance scores
+    - _Requirements: 4.2, 4.5, 5.5_
+  - [ ] 9.2 Create lexical search module
+    - Write `backend/search/lexical_search.py` with PostgreSQL full-text search
+    - Use tsvector and ts_rank for BM25-like ranking
+    - Apply same filters as vector search
+    - Return top-100 candidates with relevance scores
+    - _Requirements: 4.3, 5.5_
+  - [ ] 9.3 Implement RRF fusion
+    - Write `backend/search/fusion.py` with Reciprocal Rank Fusion algorithm
+    - Use RRF formula: `score = sum(1 / (k + rank_i))` where k=60
+    - Combine top-100 from vector and lexical search
+    - Return unified ranking of top-100 candidates
+    - _Requirements: 4.4_
+  - [ ] 9.4 Implement reranker
+    - Download bge-reranker-base model (~400MB)
+    - Write `backend/search/reranker.py` with cross-encoder scoring
+    - Load model in memory on application startup
+    - Rerank top-100 fused results to select top-10
+    - _Requirements: 4.5_
+  - [ ] 9.5 Create search engine class
+    - Write `SearchEngine` class with `search()` method
+    - Execute vector and lexical search in parallel (asyncio)
+    - Apply RRF fusion and reranking
+    - Format results with citations, metadata, and PDF links
+    - Track query time and return in response
+    - _Requirements: 4.1, 4.4, 4.5, 6.1, 6.2, 6.3, 6.4_
+  - [ ] 9.6 Implement search error handling
+    - Add fallback to lexical-only search if vector search fails
+    - Return empty results with error message if all methods fail
+    - Log query and error for debugging
+    - Track error rate in monitoring
+    - _Requirements: 14.4_
+
+- [ ] 10. Implement FastAPI backend
+  - [ ] 10.1 Create FastAPI application structure
+    - Write `backend/main.py` with FastAPI app initialization
+    - Set up CORS for web UI
+    - Configure structured logging (JSON format)
+    - Add health check endpoint: `GET /health`
+    - _Requirements: 12.1_
+  - [ ] 10.2 Implement search endpoint
+    - Create `POST /api/v1/search` endpoint
+    - Accept query, filters, page, page_size parameters
+    - Validate input using Pydantic models
+    - Call SearchEngine and return results
+    - Include query time in response
+    - _Requirements: 4.1, 6.1, 6.2, 12.2_
+  - [ ] 10.3 Implement document retrieval endpoint
+    - Create `GET /api/v1/documents/{case_number}` endpoint
+    - Return metadata, PDF URL, Markdown URL, topics, chunks
+    - _Requirements: 12.2_
+  - [ ] 10.4 Implement feedback endpoint
+    - Create `POST /api/v1/feedback` endpoint
+    - Accept query, result_id, rating (thumbs_up/thumbs_down), comment
+    - Store feedback in database
+    - Return feedback_id and status
+    - _Requirements: 16.1, 16.2, 16.5_
+  - [ ] 10.5 Implement monitoring endpoint
+    - Create `GET /api/v1/metrics` endpoint
+    - Return query volume, avg latency, error rate, costs
+    - Expose Prometheus metrics
+    - _Requirements: 11.1, 11.2_
+  - [ ] 10.6 Implement batch processing endpoints
+    - Create `POST /api/v1/batches/start` endpoint
+    - Create `GET /api/v1/batches/{batch_id}/status` endpoint
+    - Create `POST /api/v1/batches/{batch_id}/approve` endpoint
+    - _Requirements: 8.1, 18.3_
+  - [ ] 10.7 Add authentication and rate limiting
+    - Implement API key authentication (X-API-Key header)
+    - Add rate limiting: 60 requests/minute per API key
+    - Return 401 for unauthorized, 429 for rate limit exceeded
+    - _Requirements: 12.4, 12.5_
+  - [ ] 10.8 Generate OpenAPI documentation
+    - Verify Swagger UI is auto-generated at `/docs`
+    - Ensure all endpoints are documented with examples
+    - Add API description and version info
+    - _Requirements: 12.1_
+
+- [ ] 11. Implement cost tracking and monitoring
+  - [ ] 11.1 Create cost tracking module
+    - Write `backend/monitoring/cost_tracker.py` with cost calculation functions
+    - Track GPU usage time and calculate Thunder Compute costs
+    - Track DeepSeek-V3 API token usage and costs
+    - Store daily costs in cost_tracking table
+    - _Requirements: 17.1, 17.2, 17.3_
+  - [ ] 11.2 Implement budget alerts
+    - Check monthly costs against configured budget threshold
+    - Send warning alert at 80% of budget
+    - Send critical alert and pause processing at 100% of budget
+    - _Requirements: 17.4, 17.5_
+  - [ ] 11.3 Create monitoring dashboard
+    - Set up Prometheus metrics collection
+    - Configure Grafana dashboard with key metrics
+    - Add panels: query latency, query volume, error rate, OCR quality, costs
+    - _Requirements: 11.1, 11.2_
+  - [ ] 11.4 Implement alerting
+    - Configure alerts: high latency (p95 >3s), high error rate (>5%), database errors, budget warnings
+    - Set up email notifications for alerts
+    - _Requirements: 11.3, 11.4_
+
+- [ ] 12. Implement daily processing pipeline
+  - [ ] 12.1 Create document discovery script
+    - Write `scripts/discover_new_appeals.py` to check PINS portal
+    - Download new PDFs published in last 24 hours
+    - Store PDFs in Dropbox with consistent naming
+    - _Requirements: 21.1_
+  - [ ] 12.2 Create daily processing script
+    - Write `scripts/daily_update.py` with complete pipeline
+    - Discover new documents
+    - Spin up Thunder Compute GPU instance
+    - Process OCR for all new documents
+    - Shut down GPU instance
+    - Run chunking, embedding, and topic classification on Droplet
+    - Update database with new data
+    - Generate daily processing report
+    - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5_
+  - [ ] 12.3 Set up automated scheduling
+    - Create GitHub Actions workflow: `.github/workflows/daily-update.yml`
+    - Schedule for 6 AM weekdays (cron: '0 6 \* \* 1-5')
+    - Add manual trigger option (workflow_dispatch)
+    - Configure secrets for API keys and database URL
+    - _Requirements: 21.2_
+
+- [ ] 13. Build Next.js frontend
+  - [ ] 13.1 Set up Next.js project
+    - Initialize Next.js 14+ project with TypeScript
+    - Install dependencies: React, TailwindCSS, axios
+    - Configure API base URL from environment variables
+    - Set up routing structure
+    - _Requirements: 6.1_
+  - [ ] 13.2 Create search interface
+    - Build search page with query input box
+    - Add filter controls: LPA dropdown, date range picker, appeal type, outcome, topics
+    - Implement search results display with pagination
+    - Show loading state during search
+    - _Requirements: 6.1, 6.2, 6.3_
+  - [ ] 13.3 Create result card component
+    - Display chunk text with relevance score
+    - Show metadata: case number, LPA, decision date, appeal type, outcome
+    - Add citation anchor with link to PDF
+    - Include "View Original PDF" button
+    - Add thumbs-up/thumbs-down feedback buttons
+    - Add "Report Issue" button
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 16.1, 16.5_
+  - [ ] 13.4 Implement document detail page
+    - Create page to view full appeal decision details
+    - Display all metadata fields
+    - Show all chunks from the document
+    - List topics with confidence scores and "AI-generated" label
+    - Provide link to PDF and Markdown files
+    - _Requirements: 6.2, 13.3, 13.5_
+  - [ ] 13.5 Add compliance and transparency features
+    - Display Open Government Licence attribution on all pages
+    - Label AI-generated topics with transparency indicator
+    - Show "Report Issue" modal with form
+    - _Requirements: 10.2, 10.3, 13.3_
+  - [ ] 13.6 Build static export
+    - Configure Next.js for static export
+    - Build production bundle
+    - Test static files served by Nginx
+    - _Requirements: 6.1_
+
+- [ ] 14. Implement evaluation and testing
+  - [ ] 14.1 Create evaluation dataset
+    - Curate 50+ queries with expert-annotated relevant results
+    - Store in `tests/evaluation/queries.json`
+    - Include diverse query types: semantic, lexical, filtered
+    - _Requirements: 15.1_
+  - [ ] 14.2 Implement retrieval quality evaluation
+    - Write `tests/evaluation/evaluate_retrieval.py`
+    - Measure Recall@10 and nDCG@10 across evaluation dataset
+    - Generate evaluation report with per-query performance
+    - Assert Recall@10 ≥ 0.8 and nDCG@10 ≥ 0.75
+    - _Requirements: 15.2, 15.3, 15.4, 15.5_
+  - [ ] 14.3 Write unit tests
+    - Test chunking logic: structure preservation, token limits, overlap, citation anchors
+    - Test embedding generation: batch processing, normalization, dimensions
+    - Test RRF fusion algorithm
+    - Test error handling: retry logic, circuit breaker, fallbacks
+    - Achieve 80% code coverage
+    - _Requirements: 20.1_
+  - [ ] 14.4 Write integration tests
+    - Test end-to-end document processing: PDF → OCR → chunking → embedding → database
+    - Test end-to-end search: query → embedding → hybrid search → reranking → results
+    - Test batch processing with small corpus (10 documents)
+    - Test API endpoints: search, document retrieval, feedback
+    - _Requirements: 20.2_
+  - [ ] 14.5 Implement performance tests
+    - Write load test using Locust: 100 concurrent users
+    - Measure p95 latency under load
+    - Assert p95 latency < 2 seconds
+    - Test with 100K, 500K, 1M, 2M chunks to verify scalability
+    - _Requirements: 9.1, 20.3_
+  - [ ] 14.6 Set up continuous integration
+    - Create GitHub Actions workflow: `.github/workflows/ci.yml`
+    - Run tests on every commit
+    - Block deployment if tests fail
+    - Complete test suite in under 5 minutes
+    - _Requirements: 20.4, 20.5_
+
+- [ ] 15. Deploy to DigitalOcean
+  - [ ] 15.1 Configure production environment
+    - Set up environment variables on Droplet
+    - Configure database connection string
+    - Set up Dropbox API access
+    - Configure DeepSeek API key
+    - Set up monitoring (Sentry DSN)
+    - _Requirements: 12.4_
+  - [ ] 15.2 Deploy backend
+    - Build Docker image for FastAPI backend
+    - Copy to Droplet and run with Docker Compose
+    - Configure Nginx reverse proxy to backend (port 8000)
+    - Verify health check endpoint responds
+    - _Requirements: 12.1_
+  - [ ] 15.3 Deploy frontend
+    - Build Next.js static export
+    - Copy static files to Droplet
+    - Configure Nginx to serve frontend on port 80/443
+    - Verify SSL certificate (Let's Encrypt)
+    - _Requirements: 6.1_
+  - [ ] 15.4 Run database migrations
+    - Apply all schema migrations to production database
+    - Verify tables and indexes created correctly
+    - Test database connection from backend
+    - _Requirements: 3.5_
+  - [ ] 15.5 Process initial corpus
+    - Run batch orchestrator to process first 1000 documents
+    - Review validation report
+    - Approve and continue processing in batches
+    - Monitor quality metrics at each validation gate
+    - _Requirements: 8.1, 8.3, 18.1, 18.2_
+  - [ ] 15.6 Verify deployment
+    - Test search functionality end-to-end
+    - Verify all API endpoints work
+    - Check monitoring dashboard shows metrics
+    - Confirm SSL certificate is valid
+    - Test on multiple devices and browsers
+    - _Requirements: 9.1, 11.1_
+
+- [ ] 16. Documentation and handoff
+  - [ ] 16.1 Write developer documentation
+    - Create `docs/SETUP.md` with local development setup instructions
+    - Create `docs/DEPLOYMENT.md` with production deployment guide
+    - Create `docs/API.md` with API endpoint documentation (supplement Swagger)
+    - Document environment variables and configuration
+    - _Requirements: All requirements_
+  - [ ] 16.2 Write operations runbook
+    - Create `docs/OPERATIONS.md` with common tasks
+    - Document backup and recovery procedures
+    - Document troubleshooting steps for common issues
+    - Document scaling procedures
+    - _Requirements: 11.3, 11.4_
+  - [ ] 16.3 Write user guide
+    - Create `docs/USER_GUIDE.md` with search tips
+    - Explain how to use filters effectively
+    - Explain how to interpret results and citations
+    - Explain how to report issues
+    - _Requirements: 6.1, 6.2, 16.5_
+  - [ ] 16.4 Create README
+    - Write comprehensive `README.md` with project overview
+    - Include architecture diagram
+    - List key features and technology stack
+    - Link to all documentation
+    - _Requirements: All requirements_

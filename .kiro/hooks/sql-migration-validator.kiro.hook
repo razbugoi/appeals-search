@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "name": "SQL Migration Validator",
+  "description": "Validates SQL migration files for syntax errors, missing indexes, cascade rules, and other common database issues when modified",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [
+      "backend/db/schema/*.sql",
+      "backend/db/migrations/*.sql",
+      "**/migrations/*.sql",
+      "**/*migration*.sql"
+    ]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A SQL migration file has been modified. Please analyze the file and:\n\n1. **Syntax Validation**: Check for SQL syntax errors and PostgreSQL-specific issues\n2. **Index Analysis**: Verify that foreign keys have corresponding indexes, and check for missing indexes on frequently queried columns\n3. **Cascade Rules**: Ensure foreign keys have appropriate ON DELETE and ON UPDATE clauses (CASCADE, SET NULL, RESTRICT)\n4. **Naming Conventions**: Verify indexes are prefixed with `idx_`, foreign keys follow conventions\n5. **Performance Concerns**: Flag potential issues like missing indexes on large tables, unindexed WHERE clause columns\n6. **Data Type Issues**: Check for appropriate data types (TIMESTAMPTZ vs TIMESTAMP, UUID usage, vector dimensions)\n7. **Constraint Validation**: Ensure NOT NULL, UNIQUE, and CHECK constraints are properly defined\n8. **Migration Safety**: Flag potentially dangerous operations (DROP without IF EXISTS, ALTER without defaults, etc.)\n\nProvide a clear summary of any issues found with severity levels (ERROR, WARNING, INFO) and specific line references where possible. If the migration looks good, confirm it passes validation."
+  }
+}
